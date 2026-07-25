@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+    PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chensq.admin.mapper.StoreMapper">
+
+    <resultMap type="com.chensq.admin.domain.vo.StoreVo" id="StoreVoResult">
+        <result property="id" column="id"/>
+        <result property="categoryId" column="category_id"/>
+        <result property="storeName" column="store_name"/>
+        <result property="storeImg" column="store_img"/>
+        <result property="storeDescription" column="store_description"/>
+        <result property="phone" column="phone"/>
+        <result property="remark" column="remark"/>
+        <result property="address" column="address"/>
+        <result property="addressName" column="address_name"/>
+        <result property="latitude" column="latitude"/>
+        <result property="lonitude" column="lonitude"/>
+        <association property="dept" column="dept_id" javaType="SysDept" resultMap="deptResult"/>
+    </resultMap>
+
+    <resultMap id="deptResult" type="SysDept">
+        <id property="deptId" column="dept_id"/>
+        <result property="parentId" column="parent_id"/>
+        <result property="deptName" column="dept_name"/>
+        <result property="ancestors" column="ancestors"/>
+        <result property="orderNum" column="order_num"/>
+        <result property="leader" column="leader"/>
+        <result property="status" column="dept_status"/>
+    </resultMap>
+
+    <select id="queryPageListAndDept" resultMap="StoreVoResult">
+        SELECT s.id,s.category_id,s.community_id,s.store_name,s.store_img,s.store_description,s.phone,s.remark,s.address,s.address_name,s.latitude,s.lonitude,s.file,s.create_by,d.dept_name, d.leader
+        FROM tyc_store s
+            left join sys_dept d on s.dept_id = d.dept_id
+        ${ew.getCustomSqlSegment}
+    </select>
+
+</mapper>

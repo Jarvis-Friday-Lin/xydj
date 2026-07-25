@@ -1,0 +1,192 @@
+package com.chensq.admin.service.impl;
+
+import cn.hutool.core.bean.BeanUtil;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.chensq.admin.domain.CartGoods;
+import com.chensq.admin.domain.UserCart;
+import com.chensq.admin.domain.vo.CartGoodsVo;
+import com.chensq.admin.domain.vo.UserAddressVo;
+import com.chensq.admin.mapper.CartGoodsMapper;
+import com.chensq.admin.mapper.UserCartMapper;
+import com.chensq.common.core.page.TableDataInfo;
+import com.chensq.common.core.domain.PageQuery;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.chensq.common.utils.StringUtils;
+import com.chensq.web.vo.OrderWxVo;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import com.chensq.admin.domain.bo.TycOrderBo;
+import com.chensq.admin.domain.vo.TycOrderVo;
+import com.chensq.admin.domain.TycOrder;
+import com.chensq.admin.mapper.OrderMapper;
+import com.chensq.admin.service.IOrderService;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.*;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * 订单Service业务层处理
+ *
+ * @author chensq
+ * @date 2023-04-20
+ */
+@RequiredArgsConstructor
+@Service
+public class OrderServiceImpl implements IOrderService {
+
+    private final OrderMapper baseMapper;
+
+    private final CartGoodsMapper cartGoodsMapper;
+    private final UserCartMapper userCartMapper;
+
+    /**
+     * 查询订单
+     */
+    @Override
+    public TycOrderVo queryById(Long id){
+        return baseMapper.selectVoById(id);
+    }
+
+    /**
+     * 查询订单列表
+     */
+    @Override
+    public TableDataInfo<TycOrderVo> queryPageList(TycOrderBo bo, PageQuery pageQuery) {
+        LambdaQueryWrapper<TycOrder> lqw = buildQueryWrapper(bo);
+        Page<TycOrderVo> result = baseMapper.selectVoPage(pageQuery.build(), lqw);
+        return TableDataInfo.build(result);
+    }
+
+    /**
+     * 查询订单列表
+     */
+    @Override
+    public List<TycOrderVo> queryList(TycOrderBo bo) {
+        LambdaQueryWrapper<TycOrder> lqw = buildQueryWrapper(bo);
+        return baseMapper.selectVoList(lqw);
+    }
+
+    private LambdaQueryWrapper<TycOrder> buildQueryWrapper(TycOrderBo bo) {
+        Map<String, Object> params = bo.getParams();
+        LambdaQueryWrapper<TycOrder> lqw = Wrappers.lambdaQuery();
+        lqw.eq(bo.getStoreId() != null, TycOrder::getStoreId, bo.getStoreId());
+        lqw.eq(bo.getUserId() != null, TycOrder::getUserId, bo.getUserId());
+        lqw.eq(bo.getCartId() != null, TycOrder::getCartId, bo.getCartId());
+        lqw.like(StringUtils.isNotBlank(bo.getMemberName()), TycOrder::getMemberName, bo.getMemberName());
+        lqw.eq(StringUtils.isNotBlank(bo.getMemberPhone()), TycOrder::getMemberPhone, bo.getMemberPhone());
+        lqw.eq(StringUtils.isNotBlank(bo.getAddress()), TycOrder::getAddress, bo.getAddress());
+        lqw.eq(StringUtils.isNotBlank(bo.getPayType()), TycOrder::getPayType, bo.getPayType());
+        lqw.eq(bo.getTotalAmount() != null, TycOrder::getTotalAmount, bo.getTotalAmount());
+        lqw.eq(bo.getTotalGoods() != null, TycOrder::getTotalGoods, bo.getTotalGoods());
+        lqw.eq(bo.getRealPayAmount() != null, TycOrder::getRealPayAmount, bo.getRealPayAmount());
+        lqw.eq(bo.getDelivery() != null, TycOrder::getDelivery, bo.getDelivery());
+        lqw.eq(bo.getPayTime() != null, TycOrder::getPayTime, bo.getPayTime());
+        lqw.eq(bo.getCompleteTime() != null, TycOrder::getCompleteTime, bo.getCompleteTime());
+        lqw.eq(bo.getCancelTime() != null, TycOrder::getCancelTime, bo.getCancelTime());
+        lqw.eq(StringUtils.isNotBlank(bo.getOrderStatus()), TycOrder::getOrderStatus, bo.getOrderStatus());
+        return lqw;
+    }
+
+    /**
+     * 新增订单
+     */
+    @Override
+    public Boolean insertByBo(TycOrderBo bo) {
+        TycOrder add = BeanUtil.toBean(bo, TycOrder.class);
+        validEntityBeforeSave(add);
+        boolean flag = baseMapper.insert(add) > 0;
+        if (flag) {
+            bo.setId(add.getId());
+        }
+        return flag;
+    }
+
+    /**
+     * 修改订单
+     */
+    @Override
+    public Boolean updateByBo(TycOrderBo bo) {
+        TycOrder update = BeanUtil.toBean(bo, TycOrder.class);
+        validEntityBeforeSave(update);
+        return baseMapper.updateById(update) > 0;
+    }
+
+    /**
+     * 保存前的数据校验
+     */
+    private void validEntityBeforeSave(TycOrder entity){
+        //TODO 做一些数据校验,如唯一约束
+    }
+
+    /**
+     * 批量删除订单
+     */
+    @Override
+    public Boolean deleteWithValidByIds(Collection<Long> ids, Boolean isValid) {
+        if(isValid){
+            //TODO 做一些业务上的校验,判断是否需要校验
+        }
+        return baseMapper.deleteBatchIds(ids) > 0;
+    }
+
+    @Override
+    @Transactional
+    public TycOrder createUserOrder(UserCart userCart, UserAddressVo userAddressVo, OrderWxVo orderWxVo) {
+        TycOrder order = new TycOrder();
+        order.setStoreId(userCart.getStoreId());
+        order.setUserId(userCart.getUserId());
+        order.setCartId(userCart.getId());
+        order.setAddressId(userAddressVo.getId());
+        order.setMemberName(userAddressVo.getLinkName());
+        order.setMemberPhone(userAddressVo.getPhone());
+        order.setAddress(userAddressVo.getAddress()+" "+userAddressVo.getAddressName());
+        order.setZoneName(userAddressVo.getZoneName());
+        order.setRemark(orderWxVo.getRemark());
+        order.setOrderStatus("0");
+
+        LambdaQueryWrapper<CartGoods> lqw = new LambdaQueryWrapper<>();
+        lqw.eq(CartGoods::getCartId,userCart.getId());
+        List<CartGoodsVo> cartGoodsVos = cartGoodsMapper.selectVoList(lqw);
+        AtomicLong totalGoods = new AtomicLong(0L);
+        AtomicLong totalAmount = new AtomicLong(0L);
+        cartGoodsVos.forEach(cartGoodsVo -> {
+            totalGoods.updateAndGet(v -> v + cartGoodsVo.getNum());
+            totalAmount.updateAndGet(v -> v + cartGoodsVo.getNum()*cartGoodsVo.getPrice());
+        });
+        order.setTotalAmount(totalAmount.get());
+        order.setTotalGoods(totalGoods.get());
+        baseMapper.insert(order);
+
+        userCart.setStatus("1");
+        userCartMapper.updateById(userCart);
+        return order;
+    }
+
+    @Override
+    public TableDataInfo<TycOrderVo> listOrder(Long userId, PageQuery pageQuery) {
+        TycOrderBo bo = new TycOrderBo();
+        bo.setUserId(userId);
+        LambdaQueryWrapper<TycOrder> lqw = buildQueryWrapper(bo);
+        IPage<TycOrderVo> orderVoIPage = baseMapper.selectVoPage(pageQuery.build(), lqw);
+        return TableDataInfo.build(orderVoIPage);
+    }
+
+    @Override
+    public void updateUserOrder(UserAddressVo userAddressVo, OrderWxVo orderWxVo) {
+        TycOrder order = new TycOrder();
+        order.setId(orderWxVo.getId());
+        order.setMemberName(userAddressVo.getLinkName());
+        order.setAddressId(userAddressVo.getId());
+        order.setMemberPhone(userAddressVo.getPhone());
+        order.setAddress(userAddressVo.getAddress()+" "+userAddressVo.getAddressName());
+        order.setZoneName(userAddressVo.getZoneName());
+        order.setRemark(orderWxVo.getRemark());
+        order.setOrderStatus("0");
+
+        baseMapper.updateById(order);
+
+    }
+}

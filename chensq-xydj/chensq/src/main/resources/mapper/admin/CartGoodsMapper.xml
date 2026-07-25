@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+    PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chensq.admin.mapper.CartGoodsMapper">
+    <resultMap id="CartAndGoodsVo" type="com.chensq.web.vo.CartQueryVo">
+        <result property="goodsId" column="goods_id"/>
+        <result property="num" column="num"/>
+        <result property="price" column="cartP"/>
+        <result property="product" column="product" typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
+        <association property="goodsVo" javaType="goodsVo" autoMapping="true"/>
+    </resultMap>
+
+    <sql id="selectCartGoodsVo">
+        select cg.cart_id,
+               cg.goods_id,
+               cg.price cartP,
+               cg.product,
+               cg.num,
+               g.id,
+               g.c_id,
+               g.s_id,
+               g.name,
+               g.goods_img,
+               g.price,
+               g.goods_description,
+               g.unit
+        from tyc_cart_goods cg
+                 left join tyc_goods g on g.id = cg.goods_id
+    </sql>
+
+    <select id="selectCartList" resultMap="CartAndGoodsVo">
+        <include refid="selectCartGoodsVo"/>
+        <where>
+            <if test="cartId != null">and cart_id = #{cartId}</if>
+            and g.goods_status='0'
+        </where>
+    </select>
+
+
+</mapper>
